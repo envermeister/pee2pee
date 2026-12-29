@@ -1,0 +1,7 @@
+.nsgo/
+dist/
+.DS_Store
+
+# The key that signs the Android app. Never publish it.
+/android/*.p12
+/android/key.properties
