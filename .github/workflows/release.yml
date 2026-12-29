@@ -48,7 +48,7 @@ jobs:
           codesign --verify --deep --strict "$app"
           open "$app"
           sleep 12
-          osascript -e 'tell application "System Events" to (name of processes) contains "pee2pee"' | grep true
+          pgrep -f 'pee2pee.app/Contents/MacOS/pee2pee'
           osascript -e 'quit app "pee2pee"' || true
       - name: Package
         run: |
