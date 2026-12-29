@@ -41,6 +41,11 @@ nsgo test -target macos -run TestScreens .
 tool/walkthrough.sh   # needs ffmpeg; writes docs/walkthrough.gif
 ```
 
+On a phone, `TestPhone` checks the phone paths (`nsgo test -target android -run
+TestPhone .`), and `TestRealTransfer` moves real bytes against the croc command
+line. `tool/phonecheck.sh` drives the other side: it needs a croc 11 binary in
+`CROC`, starts a relay on `127.0.0.1:9009`, and takes `TARGET` and `DEVICE`.
+
 ## Signing keys
 
 `android/pee2pee-release.p12` and `android/key.properties` are **not** in the
