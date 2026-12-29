@@ -31,7 +31,23 @@ func newRootFolder(t *testing.T) rootFolder {
 }
 
 func (f rootFolder) Stat(name string) (fs.FileInfo, error) {
-	return f.root.Stat(filepath.FromSlash(name))
+	info, err := f.root.Stat(filepath.FromSlash(name))
+	if err == nil || !errors.Is(err, fs.ErrNotExist) {
+		return info, err
+	}
+	// Shared phone storage compares names without case, even when this
+	// test runs on a case-sensitive filesystem.
+	dir, base := filepath.Split(filepath.FromSlash(name))
+	entries, readErr := os.ReadDir(filepath.Join(f.dir, dir))
+	if readErr != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if strings.EqualFold(entry.Name(), base) {
+			return f.root.Stat(filepath.Join(dir, entry.Name()))
+		}
+	}
+	return nil, err
 }
 func (f rootFolder) Mkdir(name string) error { return f.root.Mkdir(filepath.FromSlash(name), 0o755) }
 func (f rootFolder) Create(name string) (io.WriteCloser, error) {
