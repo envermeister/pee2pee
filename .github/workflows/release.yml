@@ -115,7 +115,8 @@ jobs:
           mv dist/releases/pee2pee-*-android-arm64.apk out/pee2pee-android-arm64.apk
           signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$signer" verify --print-certs out/pee2pee-android-arm64.apk | tee /dev/stderr | grep -q 'CN=pee2pee'
-          "$ANDROID_HOME"/build-tools/*/aapt2 dump badging out/pee2pee-android-arm64.apk | grep -E "package: name|versionName|uses-permission: name='android.permission.(CAMERA|WAKE_LOCK|INTERNET)'"
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt" dump badging out/pee2pee-android-arm64.apk | grep -E "package: name|versionName|uses-permission: name='android.permission.(CAMERA|WAKE_LOCK|INTERNET)'"
       - uses: actions/upload-artifact@v7
         with:
           name: pee2pee-android
