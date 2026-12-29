@@ -25,7 +25,7 @@ apple:
     LSSupportsOpeningDocumentsInPlace: true
 
 android:
-  permissions: [CAMERA, WAKE_LOCK]
+  permissions: [CAMERA, WAKE_LOCK, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE]
   data_sync: true
   allow_backup: false
   min_sdk: 30 # for saving to Downloads without asking

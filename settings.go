@@ -17,6 +17,16 @@ type settings struct {
 	Verify     bool   `json:"verify,omitempty"`
 	NoHistory  bool   `json:"noHistory,omitempty"`
 	Relay      string `json:"relay,omitempty"`
+
+	// Nearby is LocalSend on the local network.
+	Alias        string `json:"alias,omitempty"`
+	NearbyPort   int    `json:"nearbyPort,omitempty"`
+	PlainHTTP    bool   `json:"plainHttp,omitempty"`
+	ReceivePIN   string `json:"receivePin,omitempty"`
+	QuickSave    bool   `json:"quickSave,omitempty"`
+	SkipChecksum bool   `json:"skipChecksum,omitempty"`
+	// NearbyDisabled turns the LocalSend receiver and discovery off.
+	NearbyDisabled bool `json:"nearbyDisabled,omitempty"`
 }
 
 func (s settings) proxy() string {
@@ -27,12 +37,17 @@ func (s settings) proxy() string {
 }
 
 func (a *app) change(edit func(s *settings)) {
+	before := a.settings.GetUntracked()
 	err := a.settings.Update(func(s settings) settings {
 		edit(&s)
 		return s
 	})
 	if err != nil {
 		a.toastError("The settings could not be saved", err)
+		return
+	}
+	if a.nearby != nil {
+		a.nearby.settingsChanged(before, a.settings.GetUntracked())
 	}
 }
 
@@ -100,9 +115,14 @@ func (a *app) settingsPage(cx *core.Scope) core.Node {
 				Style:    core.Style{Width: core.Pt(120)}}},
 		}},
 		ui.FormSection{Title: "Privacy",
-			Footer: "Files are always end-to-end encrypted. Without hidden mode, the relay and the other side can see your IP address.",
+			FooterFunc: func() string {
+				if a.settings.Get().PlainHTTP {
+					return "croc files are always end-to-end encrypted. Nearby is currently unencrypted, and other devices on the Wi-Fi can see this device."
+				}
+				return "Files are encrypted. Without hidden mode, the relay and the other side can see your IP address. Nearby devices see this device on the Wi-Fi."
+			},
 			Children: []core.Node{
-				toggle("Hidden mode", "Hides your IP address by sending everything through Tor. Slower, and Tor must be running.", "hidden",
+				toggle("Hidden mode", "Hides your IP address for croc transfers through Tor. Nearby stays on your Wi-Fi.", "hidden",
 					func(s settings) bool { return s.Hidden },
 					func(s *settings, on bool) { s.Hidden, s.LocalOnly = on, s.LocalOnly && !on }),
 				core.Show{When: func() bool { return a.settings.Get().Hidden }, Then: func(*core.Scope) core.Node {
@@ -124,6 +144,42 @@ func (a *app) settingsPage(cx *core.Scope) core.Node {
 						}
 					}),
 			}},
+		ui.FormSection{Title: "Nearby (LocalSend)",
+			FooterFunc: func() string {
+				if fp := a.nearby.selfDevice().Fingerprint; fp != "" {
+					return "Works with LocalSend. This device's fingerprint is " + shortFingerprint(fp) + "."
+				}
+				return "Find devices on the same Wi-Fi and send without a code, with LocalSend."
+			},
+			Children: []core.Node{
+				toggle("Nearby discovery", "Find devices on this Wi-Fi, and let them find this one.", "nearby-enabled",
+					func(s settings) bool { return !s.NearbyDisabled },
+					func(s *settings, on bool) { s.NearbyDisabled = !on }),
+				ui.FormField{Title: "Device name", TestID: "nearby-alias", Input: base.Input{
+					Value:       func() string { return a.settings.Get().Alias },
+					OnChange:    func(v string) { a.change(func(s *settings) { s.Alias = v }) },
+					Placeholder: defaultAlias(a.cx), MaxLength: 64}},
+				ui.FormRow{Title: "Port", Detail: "Both devices must use the same port.",
+					Control: core.View{Style: core.Style{Direction: core.Row, Gap: 8, AlignItems: core.AlignCenter}, Children: []core.Node{
+						ui.Input{Value: a.nearby.portDraft.Get, OnChange: a.nearby.portDraft.Set, Label: "Port", TestID: "nearby-port",
+							KeyboardType: core.KeyboardNumber, MaxLength: 5, Style: core.Style{Width: core.Pt(76)}},
+						ui.Button{Text: "Apply", Variant: ui.ButtonSecondary, Size: ui.SizeSmall, TestID: "nearby-port-apply",
+							OnPress: func() { applyNearbyPort(a.nearby, a.nearby.portDraft.Get()) }},
+					}}},
+				toggle("Encrypt nearby transfers", "LocalSend with mutual TLS. Turn off only for older devices.", "nearby-encryption",
+					func(s settings) bool { return !s.PlainHTTP },
+					func(s *settings, on bool) { s.PlainHTTP = !on }),
+				ui.FormField{Title: "Receive PIN", TestID: "nearby-pin", Input: base.Input{
+					Value:       func() string { return a.settings.Get().ReceivePIN },
+					OnChange:    func(v string) { a.change(func(s *settings) { s.ReceivePIN = sanitizePIN(v) }) },
+					Placeholder: "No PIN", Masked: true, KeyboardType: core.KeyboardNumber, MaxLength: 12}},
+				toggle("Quick Save favorites", "Accept transfers from favorite devices without asking.", "quick-save",
+					func(s settings) bool { return s.QuickSave },
+					func(s *settings, on bool) { s.QuickSave = on }),
+				toggle("Verify checksums", "Reject a received file whose SHA-256 does not match the sender's.", "verify-checksums",
+					func(s settings) bool { return !s.SkipChecksum },
+					func(s *settings, on bool) { s.SkipChecksum = !on }),
+			}},
 		ui.FormSection{Title: "Relay",
 			FooterFunc: func() string {
 				if _, err := transfer.NormalizeRelay(a.settings.Get().Relay); err != nil {
@@ -142,7 +198,7 @@ func (a *app) settingsPage(cx *core.Scope) core.Node {
 						Placeholder: "Default", Masked: true}}
 				}},
 			}},
-		core.Text{Content: "pee2pee " + core.App().Version + " · Built on croc by Zack Scholl\nPlease wash your hands.", Selectable: core.SelectableOn,
+		core.Text{Content: "pee2pee " + core.App().Version + " · croc by Zack Scholl · LocalSend by Hando\nPlease wash your hands.", Selectable: core.SelectableOn,
 			Style: ui.TypeCaption.Merge(core.Style{TextAlign: core.TextAlignCenter, Color: core.ColorTextMuted})},
 	}}
 }

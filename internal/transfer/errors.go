@@ -28,6 +28,8 @@ const (
 	ReasonPassword     Reason = "password"     // the relay wants another password
 	ReasonDisconnected Reason = "disconnected" // the connection dropped
 	ReasonSameNames    Reason = "sameNames"    // two of the chosen items share a name
+	ReasonBusy         Reason = "busy"         // the other device is in another transfer
+	ReasonChecksum     Reason = "checksum"     // a received file failed its SHA-256
 	ReasonOther        Reason = "other"
 )
 

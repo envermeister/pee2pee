@@ -79,12 +79,25 @@ func (a *app) offerView() core.Node {
 		const shown = 50
 		var rows []core.Node
 		for _, f := range q.about.Files[:min(shown, len(q.about.Files))] {
-			rows = append(rows, ui.FormRow{Title: f.Name, TitleMaxLines: 1, Value: func() string { return formatBytes(f.Size) }})
+			row := ui.FormRow{Title: f.Name, TitleMaxLines: 1, Value: func() string { return formatBytes(f.Size) }}
+			if selection := q.about.Selection; selection != nil {
+				row.Leading = ui.Checkbox{Label: "Receive " + f.Name, TestID: "offer-check-" + f.ID,
+					Checked: func() bool { return selection.Selected[f.ID] },
+					OnChange: func(on bool) {
+						selection.Selected[f.ID] = on
+						a.offer.Set(&question[transfer.Offer]{about: q.about, answer: q.answer})
+					}}
+			}
+			rows = append(rows, row)
 		}
 		if more := len(q.about.Files) - shown; more > 0 {
 			rows = append(rows, ui.FormRow{Title: "and " + plural(more, "more file", "more files")})
 		}
-		body = append(body, heading(title), note(formatBytes(q.about.Total)+", saved to "+a.place(a.receiveDir())))
+		from := ""
+		if q.about.Peer != "" {
+			from = q.about.Peer + " · "
+		}
+		body = append(body, heading(title), note(from+formatBytes(q.about.Total)+", saved to "+a.place(a.receiveDir())))
 		if len(rows) > 0 {
 			body = append(body, core.View{Style: core.Style{Width: core.Pct(100)}, Children: []core.Node{ui.FormSection{Children: rows, TestID: "offer"}}})
 		}
@@ -94,7 +107,9 @@ func (a *app) offerView() core.Node {
 			q.answer(false)
 			a.leave()
 		}},
-		ui.Button{Text: "Accept", Size: ui.SizeLarge, TestID: "accept", OnPress: func() { q.answer(true) }},
+		ui.Button{Text: "Accept", Size: ui.SizeLarge, TestID: "accept", Disabled: func() bool {
+			return q.about.Selection != nil && q.about.Selection.Count() == 0
+		}, OnPress: func() { q.answer(true) }},
 	)
 }
 
@@ -109,6 +124,33 @@ func (a *app) wordsView() core.Node {
 	},
 		ui.Button{Text: "They differ", Variant: ui.ButtonSecondary, Size: ui.SizeLarge, OnPress: func() { q.answer(false) }, TestID: "words-differ"},
 		ui.Button{Text: "They match", Size: ui.SizeLarge, OnPress: func() { q.answer(true) }, TestID: "words-match"},
+	)
+}
+
+// pinView asks for the PIN a LocalSend receiver requires.
+func (a *app) pinView() core.Node {
+	q := a.pin.GetUntracked()
+	value := core.NewSignal(a.cx, "")
+	body := []core.Node{
+		glyph(lucide.LockKeyhole, 32, core.ColorAccent),
+		heading("The other side wants a PIN"),
+		note("Enter the PIN " + q.peer + " shows for receiving."),
+		ui.Input{Value: value.Get, OnChange: value.Set, OnSubmit: func(string) {
+			if value.Get() != "" {
+				q.answer(value.Get(), true)
+			}
+		}, AutoFocus: true, Masked: true, KeyboardType: core.KeyboardNumber, MaxLength: 12,
+			Placeholder: "PIN", Label: "Receive PIN", TestID: "pin-input",
+			Style: core.Style{Width: core.Pt(180), TextAlign: core.TextAlignCenter, CaretColor: core.ColorText}},
+	}
+	if q.wrong {
+		body = append(body, core.Text{Content: "That PIN didn't work. Try again.", TestID: "pin-wrong",
+			Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})})
+	}
+	return centered(body,
+		ui.Button{Text: "Cancel", Variant: ui.ButtonSecondary, Size: ui.SizeLarge, TestID: "pin-cancel", OnPress: func() { q.answer("", false) }},
+		ui.Button{Text: "Send", Size: ui.SizeLarge, TestID: "pin-submit", Disabled: func() bool { return value.Get() == "" },
+			OnPress: func() { q.answer(value.Get(), true) }},
 	)
 }
 
@@ -286,6 +328,14 @@ func webLink(text string) (string, bool) {
 // explain says why a transfer ended, and what to do about it.
 func (a *app) explain(d direction, err error) string {
 	s := a.settings.GetUntracked()
+	if a.nearby.target.GetUntracked() != nil {
+		switch transfer.ReasonOf(err) {
+		case transfer.ReasonNotReady:
+			return "The nearby receiver isn't running. Turn Nearby discovery on in Settings, or open it again and try once more."
+		case transfer.ReasonPassword:
+			return "The nearby device needs a PIN. Ask its owner for it and try again."
+		}
+	}
 	switch transfer.ReasonOf(err) {
 	case transfer.ReasonCancelled:
 		return "The transfer was cancelled."
@@ -322,6 +372,10 @@ func (a *app) explain(d direction, err error) string {
 		return "The connection was lost."
 	case transfer.ReasonSameNames:
 		return "Two of the items have the same name. Rename one of them, or send them one at a time."
+	case transfer.ReasonBusy:
+		return "The other device is busy with another transfer. Try again in a moment."
+	case transfer.ReasonChecksum:
+		return "A file didn't match its SHA-256 checksum, so it was not kept. Send it again."
 	}
 	return err.Error()
 }

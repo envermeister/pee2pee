@@ -95,6 +95,8 @@ func (a *app) keepRunning(cx *core.Scope) {
 // goBack answers Android's back button and gesture.
 func (a *app) goBack() bool {
 	switch {
+	case a.pin.GetUntracked() != nil:
+		a.pin.GetUntracked().answer("", false)
 	case a.page.GetUntracked() != pageHome:
 		a.page.Set(pageHome)
 	case a.outcome.GetUntracked() != nil:

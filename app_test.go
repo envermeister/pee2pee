@@ -55,7 +55,8 @@ func start(t *testing.T, options ...nsgotest.Option) (*nsgotest.App, chan *call)
 			return run(&call{ctx: ctx, invite: in, dir: dir, cfg: cfg, h: h})
 		},
 	}
-	options = append([]nsgotest.Option{nsgotest.Size(480, 680), nsgotest.Idiom(core.IdiomDesktop)}, options...)
+	options = append([]nsgotest.Option{nsgotest.Size(480, 680), nsgotest.Idiom(core.IdiomDesktop),
+		nsgotest.Storage(map[string]string{"settings": `{"version":0,"value":{"nearbyDisabled":true}}`})}, options...)
 	// lastApp lets a test do what a phone's picker cannot be told to.
 	lastApp = nil
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {

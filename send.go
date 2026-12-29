@@ -37,6 +37,8 @@ func (a *app) sendView(cx *core.Scope) core.Node {
 		),
 		core.View{Style: core.Style{Width: core.Pct(100), MaxWidth: core.Pt(560), AlignSelf: core.AlignCenter, Gap: 8, FlexShrink: core.NoShrink,
 			Padding: core.Edges{Top: 8, Right: 16, Bottom: 16, Left: 16}}, Children: []core.Node{
+			a.nearbyTargetBanner(),
+			a.nearbyButton(),
 			a.modeNote(),
 			ui.Button{Text: "Send", Size: ui.SizeLarge, Shortcut: shortcut, Disabled: func() bool { return !a.canSend() },
 				OnPress: a.startSend, TestID: "send", Style: core.Style{Width: core.Pct(100)}},

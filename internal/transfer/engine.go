@@ -62,6 +62,40 @@ type Config struct {
 type File struct {
 	Name string
 	Size int64
+	// ID identifies it to a transport that offers selective receives.
+	ID string
+}
+
+// OfferSelection is the set a receiver checked in the offer dialog. It is
+// mutable so the dialog can update it before answering.
+type OfferSelection struct {
+	Selected map[string]bool
+}
+
+func (s *OfferSelection) IDs(files []File) []string {
+	if s == nil {
+		return nil
+	}
+	var ids []string
+	for _, f := range files {
+		if s.Selected[f.ID] {
+			ids = append(ids, f.ID)
+		}
+	}
+	return ids
+}
+
+func (s *OfferSelection) Count() int {
+	if s == nil {
+		return 0
+	}
+	n := 0
+	for _, on := range s.Selected {
+		if on {
+			n++
+		}
+	}
+	return n
 }
 
 // Offer is what a sender wants to send.
@@ -69,6 +103,10 @@ type Offer struct {
 	Files []File
 	Total int64
 	Text  bool
+	// Peer is the sender's name when the transport knows it, as LocalSend does.
+	Peer string
+	// Selection is non-nil when the receiver may accept only some files.
+	Selection *OfferSelection
 }
 
 // Stage is how far a transfer has come.
@@ -98,6 +136,9 @@ type Handler struct {
 	Progress func(Progress)
 	Offer    func(ctx context.Context, offer Offer) bool
 	Verify   func(ctx context.Context, words [2]string) bool
+	// PIN asks for a receiver's PIN. wrong says the last one was refused.
+	// It is only used by transports that have one, such as LocalSend.
+	PIN func(ctx context.Context, peer string, wrong bool) (string, bool)
 }
 
 // Result is a finished transfer.

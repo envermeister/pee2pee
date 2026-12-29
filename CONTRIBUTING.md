@@ -28,6 +28,8 @@ The files beside `main.go` are the interface, in [NSGo](https://nsgo.dev):
 | `send.go`, `receive.go`, `transfer.go` | The screens of a transfer |
 | `settings.go`, `history.go` | The other pages |
 | `phone.go` | What differs on a phone: copies of picked files, the receive folder, back, keeping a transfer alive |
+| `nearby.go`, `nearby_send.go`, `nearby_receive.go`, `nearby_view.go` | LocalSend discovery, sending, receiving, favorites, Quick Save and the Nearby page |
+| `internal/localsend` | LocalSend v2.2, adapted from Hando (MIT), with its license and `nsgo-vendor.yaml` |
 | `theme.go` | The yellow theme and the embedded logo |
 | `flow.go` | The animated drawings |
 | `third_party/machineid` | Replaces croc's machine ID library, so no permanent ID is sent |
@@ -43,7 +45,9 @@ tool/walkthrough.sh   # needs ffmpeg; writes docs/walkthrough.gif
 
 On a phone, `TestPhone` checks the phone paths (`nsgo test -target android -run
 TestPhone .`), and `TestRealTransfer` moves real bytes against the croc command
-line. `tool/phonecheck.sh` drives the other side: it needs a croc 11 binary in
+line. `TestNearby*` exercises LocalSend over HTTP and mutual TLS, PINs,
+selective receives, Quick Save, folders and messages; on Android it also checks
+real multicast discovery where the machine supports it. `tool/phonecheck.sh` drives the other side: it needs a croc 11 binary in
 `CROC`, starts a relay on `127.0.0.1:9009`, and takes `TARGET` and `DEVICE`.
 
 ## Signing keys

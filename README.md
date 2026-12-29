@@ -42,6 +42,11 @@ are in `SHA256SUMS.txt` on the release page.
 
 - Files, folders, messages and links
 - A code, a QR code or a link for the other side
+- **Nearby devices:** find phones and computers on the same Wi-Fi and send
+  without a code, with LocalSend v2.2 over mutual TLS (plain HTTP for older
+  devices), including the official LocalSend apps
+- Favorite devices, Quick Save for them, a receive PIN, selective receives and
+  SHA-256 verification
 - Light and dark themes, and a progress bar that lives up to the name: it slows
   to a drip when the transfer does, and holds still when the system is set to
   reduce motion
@@ -55,6 +60,11 @@ are in `SHA256SUMS.txt` on the release page.
 
 - Files are end-to-end encrypted with a key made from the code. Give the code
   only to the person who should receive.
+- **Nearby (LocalSend):** discovery uses IPv4 multicast, with a local network
+  scan as a fallback. Your device name, IP address and certificate fingerprint
+  are visible to other devices on that Wi-Fi. Files go directly between the two
+  devices, with mutual TLS unless you turn on plain HTTP for an older device.
+  You can turn Nearby discovery off in Settings.
 - Devices on the same network connect directly. Over the internet, transfers of
   128 MB or more try a direct connection first, and the rest go through a relay,
   which cannot read them. croc's public relays are used unless you set your own.
@@ -72,14 +82,18 @@ are in `SHA256SUMS.txt` on the release page.
 
 ## Known limits
 
-- **Local network only** is a desktop setting: phones don't let apps discover
-  other devices the way croc does. A phone still sends to and receives from a
-  computer over the internet.
+- croc's **Local network only** mode is a desktop setting. The **Nearby**
+  LocalSend transport also works on phones.
 - The phone versions have been exercised in a simulator and an emulator, not on
   a physical phone yet. On an iPhone, keep the app on screen for long transfers:
   iOS grants only a little background time.
 - One transfer at a time, as croc keeps its proxy in a process-wide setting.
 - In soak testing, a few transfers through croc's public relays stalled near the end. **Try again** starts a fresh transfer and succeeds; see [issue #1](https://github.com/envermeister/pee2pee/issues/1).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/nearby-dark.png">
+  <img src="docs/nearby-light.png" width="480" alt="Nearby: a discovered iPhone with favorite and Send buttons">
+</picture>
 
 ## Build
 
@@ -101,4 +115,6 @@ walkthrough GIF and releasing.
 ## License
 
 [MIT](LICENSE). croc is by Zack Scholl and its contributors, under the MIT
-license. NSGo is under the Apache License 2.0.
+license. The LocalSend implementation in `internal/localsend` is adapted from
+[Hando](https://github.com/nsgo-dev/nsgo-hando) by ONEO, also MIT. NSGo is under
+the Apache License 2.0. Hando's anonymous usage statistics are not included.

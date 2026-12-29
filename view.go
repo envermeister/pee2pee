@@ -20,6 +20,7 @@ const (
 	screenInvite
 	screenOffer
 	screenWords
+	screenPIN
 	screenProgress
 	screenOutcome
 )
@@ -32,6 +33,8 @@ func (a *app) currentScreen() screen {
 		return screenCompose
 	case a.words.Get() != nil:
 		return screenWords
+	case a.pin.Get() != nil:
+		return screenPIN
 	case a.offer.Get() != nil:
 		return screenOffer
 	case a.stage.Get() >= transfer.StageMoving:
@@ -53,6 +56,8 @@ func (a *app) view(cx *core.Scope) core.Node {
 					return a.subpage("History", a.historyPage(cx))
 				case pageSettings:
 					return a.subpage("Settings", a.settingsPage(cx))
+				case pageNearby:
+					return a.nearbyPage(cx)
 				}
 				return a.home(cx)
 			}),
@@ -71,6 +76,7 @@ func (a *app) home(cx *core.Scope) core.Node {
 				}}
 		}},
 		core.Spacer(),
+		ui.IconButton{Icon: lucide.Wifi, Label: "Nearby", Tint: ui.ColorsOf(cx).Muted, TestID: "nearby", OnPress: func() { a.page.Set(pageNearby) }},
 		ui.IconButton{Icon: lucide.Clock, Label: "History", Tint: ui.ColorsOf(cx).Muted, TestID: "history", OnPress: func() { a.page.Set(pageHistory) }},
 		ui.IconButton{Icon: lucide.Settings, Label: "Settings", Tint: ui.ColorsOf(cx).Muted, TestID: "settings", OnPress: func() { a.page.Set(pageSettings) }},
 	}}
@@ -84,6 +90,8 @@ func (a *app) home(cx *core.Scope) core.Node {
 			return a.offerView()
 		case screenWords:
 			return a.wordsView()
+		case screenPIN:
+			return a.pinView()
 		case screenProgress:
 			return a.progressView()
 		case screenOutcome:
@@ -146,6 +154,10 @@ func glyph(icon func() *core.SVG, size core.Points, color core.Color) core.Node 
 // modeNote reminds the user of the settings that change how files travel.
 func (a *app) modeNote() core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
+		if a.nearby.target.Get() != nil {
+			return ui.Button{Text: "Nearby uses your local network", Icon: lucide.Wifi, Variant: ui.ButtonGhost, Size: ui.SizeSmall, TestID: "mode",
+				Style: core.Style{AlignSelf: core.AlignCenter}, OnPress: func() { a.page.Set(pageNearby) }}
+		}
 		icon, text := lucide.EyeOff, "Hidden mode is on"
 		switch s := a.settings.Get(); {
 		case s.LocalOnly:

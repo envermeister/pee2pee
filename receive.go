@@ -32,6 +32,7 @@ func (a *app) receiveView(cx *core.Scope) core.Node {
 		}},
 		core.View{Style: core.Style{Direction: core.Row, Gap: 8}, Children: tools},
 		a.receiveDirNote(),
+		a.nearbyButton(),
 		a.modeNote(),
 	},
 		ui.Button{Text: "Receive", Size: ui.SizeLarge, Disabled: func() bool { return strings.TrimSpace(a.code.Get()) == "" },

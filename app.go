@@ -25,6 +25,7 @@ const (
 	pageHome page = iota
 	pageHistory
 	pageSettings
+	pageNearby
 )
 
 type direction string
@@ -54,6 +55,13 @@ type question[T any] struct {
 type outcome struct {
 	result transfer.Result
 	err    error
+}
+
+// pinRequest asks for the PIN a LocalSend receiver wants.
+type pinRequest struct {
+	peer   string
+	wrong  bool
+	answer func(pin string, ok bool)
 }
 
 // app is the app's state. Its methods run on the app's goroutine, except where
@@ -90,8 +98,10 @@ type app struct {
 	progress *core.Signal[transfer.Progress]
 	offer    *core.Signal[*question[transfer.Offer]]
 	words    *core.Signal[*question[[2]string]]
+	pin      *core.Signal[*pinRequest]
 	outcome  *core.Signal[*outcome]
 	screen   *core.Memo[screen]
+	nearby   *nearbyService
 }
 
 func newApp(cx *core.Scope, b backend) *app {
@@ -117,8 +127,10 @@ func newApp(cx *core.Scope, b backend) *app {
 		progress:      core.NewSignal(cx, transfer.Progress{}),
 		offer:         core.NewSignal[*question[transfer.Offer]](cx, nil),
 		words:         core.NewSignal[*question[[2]string]](cx, nil),
+		pin:           core.NewSignal[*pinRequest](cx, nil),
 		outcome:       core.NewSignal[*outcome](cx, nil),
 	}
+	a.nearby = newNearby(a)
 	a.screen = core.NewMemo(cx, a.currentScreen)
 	if err := a.settings.Err(); err != nil {
 		a.toastError("Your settings could not be read. Check them before you send, as hidden mode is now off", err)
@@ -134,10 +146,14 @@ func newApp(cx *core.Scope, b backend) *app {
 			cx.SetAppearance(core.AppearanceSystem)
 		}
 	})
-	// Leaving tells the other side, and removes croc's temporary files.
+	// Leaving tells the other sides, and removes croc's temporary files.
 	cx.OnExit(func(done func()) {
-		if !a.running.GetUntracked() {
+		stop := func() {
+			a.nearby.stop()
 			done()
+		}
+		if !a.running.GetUntracked() {
+			go stop()
 			return
 		}
 		a.cancel()
@@ -147,12 +163,13 @@ func newApp(cx *core.Scope, b backend) *app {
 			case <-ended:
 			case <-time.After(2 * time.Second):
 			}
-			done()
+			stop()
 		}()
 	})
 	a.installMenu()
 	a.keepRunning(cx)
 	cx.OnBackPress(a.goBack)
+	a.nearby.start()
 	if a.phone() {
 		go discardOld(cx.CacheDir())
 	}
@@ -185,6 +202,13 @@ func (a *app) startSend() {
 		for _, it := range a.items.GetUntracked() {
 			paths = append(paths, it.Path)
 		}
+	}
+	if target := a.nearby.target.GetUntracked(); target != nil {
+		items := a.items.GetUntracked()
+		a.start(sending, func(ctx context.Context, h transfer.Handler) (transfer.Result, error) {
+			return a.nearby.send(ctx, *target, items, text, h)
+		})
+		return
 	}
 	cfg := a.config()
 	a.start(sending, func(ctx context.Context, h transfer.Handler) (transfer.Result, error) {
@@ -223,6 +247,7 @@ func (a *app) start(d direction, transferFiles func(context.Context, transfer.Ha
 		a.stage.Set(transfer.StageConnecting)
 		a.invite.Set(transfer.Invite{})
 		a.progress.Set(transfer.Progress{})
+		a.pin.Set(nil)
 		a.outcome.Set(nil)
 		a.running.Set(true)
 	})
@@ -235,6 +260,9 @@ func (a *app) start(d direction, transferFiles func(context.Context, transfer.Ha
 		},
 		Verify: func(ctx context.Context, words [2]string) bool {
 			return ask(ctx, a, run, a.words, words)
+		},
+		PIN: func(ctx context.Context, peer string, wrong bool) (string, bool) {
+			return askPIN(ctx, a, run, peer, wrong)
 		},
 	}
 	go func() {
@@ -275,6 +303,32 @@ func ask[T any](ctx context.Context, a *app, run int, shown *core.Signal[*questi
 	}
 }
 
+// askPIN asks for a LocalSend receiver's PIN and waits on the transfer's
+// goroutine, just as ask does for offers and word comparisons.
+func askPIN(ctx context.Context, a *app, run int, peer string, wrong bool) (string, bool) {
+	answers := make(chan pinAnswer, 1)
+	q := &pinRequest{peer: peer, wrong: wrong, answer: func(pin string, ok bool) {
+		a.pin.Set(nil)
+		select {
+		case answers <- pinAnswer{pin, ok}:
+		default:
+		}
+	}}
+	a.post(run, func() { a.pin.Set(q) })
+	select {
+	case answer := <-answers:
+		return answer.pin, answer.ok
+	case <-ctx.Done():
+		a.post(run, func() { a.pin.Set(nil) })
+		return "", false
+	}
+}
+
+type pinAnswer struct {
+	pin string
+	ok  bool
+}
+
 func (a *app) finish(d direction, res transfer.Result, err error) {
 	a.cx.Batch(func() {
 		a.running.Set(false)
@@ -304,6 +358,7 @@ func (a *app) stop() {
 		a.running.Set(false)
 		a.offer.Set(nil)
 		a.words.Set(nil)
+		a.pin.Set(nil)
 		a.outcome.Set(nil)
 	})
 }

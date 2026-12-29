@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
+	"github.com/envermeister/pee2pee/internal/localsend"
 	"github.com/envermeister/pee2pee/internal/transfer"
 )
 
@@ -81,4 +82,14 @@ func screens(t *testing.T, name string) {
 	app.Press("id:back")
 	app.Press("id:history")
 	shot("b-history")
+
+	app.Press("id:back")
+	peer := localsend.Device{Alias: "Ada’s iPhone", DeviceModel: "iPhone", DeviceType: localsend.DeviceMobile,
+		Fingerprint: "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB",
+		IP:          "192.168.1.42", Port: localsend.DefaultPort, Protocol: localsend.ProtocolHTTPS, LastSeen: time.Now()}
+	app.Post(func() { lastApp.nearby.addDevice(peer) })
+	app.Press("id:nearby")
+	shot("c-nearby")
+	app.Press("id:nearby-device-" + peer.Fingerprint)
+	shot("d-target")
 }
