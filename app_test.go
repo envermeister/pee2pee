@@ -56,9 +56,16 @@ func start(t *testing.T, options ...nsgotest.Option) (*nsgotest.App, chan *call)
 		},
 	}
 	options = append([]nsgotest.Option{nsgotest.Size(480, 680), nsgotest.Idiom(core.IdiomDesktop)}, options...)
-	app := nsgotest.Start(t, func(cx *core.Scope) core.Node { return newApp(cx, b).view(cx) }, options...)
+	// lastApp lets a test do what a phone's picker cannot be told to.
+	lastApp = nil
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		lastApp = newApp(cx, b)
+		return lastApp.view(cx)
+	}, options...)
 	return app, calls
 }
+
+var lastApp *app
 
 func next(t *testing.T, calls chan *call) *call {
 	t.Helper()

@@ -42,10 +42,7 @@ func TestPhone(t *testing.T) {
 	if err := os.WriteFile(file, make([]byte, 1500), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	app.PickFiles = func(nsgotest.FilePick) []core.File {
-		return []core.File{{Path: file, Name: "photo.jpg", Size: 1500, Temporary: true}}
-	}
-	app.Press("id:pick-files")
+	app.Post(func() { lastApp.add([]string{file}, true) })
 	app.WaitFor("id:items", wait)
 	app.Press("id:send")
 	c := next(t, calls)
@@ -83,10 +80,7 @@ func TestPhoneFolderCopy(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "sub", "a.txt"), []byte("hello"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	app.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory {
-		return []core.Directory{{Name: "trip", FS: os.DirFS(dir)}}
-	}
-	app.Press("id:pick-folder")
+	app.Post(func() { lastApp.copyFolders([]core.Directory{{Name: "trip", FS: os.DirFS(dir)}}) })
 	app.WaitFor("id:items", wait)
 	app.Press("id:send")
 	c := next(t, calls)
