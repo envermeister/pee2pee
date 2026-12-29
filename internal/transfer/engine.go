@@ -118,16 +118,7 @@ var engine = make(chan struct{}, 1)
 var localSearch = 20 * time.Second
 
 // croc logs codes and addresses, to the standard output that text is read from.
-func init() {
-	path := os.Getenv("NSGO_CACHE_DIR")
-	if path == "" {
-		path = os.TempDir()
-	}
-	if f, err := os.Create(filepath.Join(path, "croc-debug.log")); err == nil {
-		logger.SetOutput(f)
-		logger.SetLevel("debug")
-	}
-}
+func init() { logger.SetOutput(io.Discard) }
 
 type run struct {
 	cfg       Config
@@ -393,7 +384,6 @@ func (r *run) options(ctx context.Context, code string, sender bool) (croc.Optio
 		DisableClipboard: true,
 		IgnoreStdin:      true,
 		NoUpdateCheck:    true,
-		Debug:             true, // temporary, for the Android soak test
 		Prompt:           r.prompt,
 		VerifySAS:        r.verify,
 	}
