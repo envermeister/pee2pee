@@ -24,7 +24,7 @@ jobs:
       - name: Format
         run: test -z "$(gofmt -l .)"
       - run: nsgo check ./...
-      - run: nsgo check -target ios,android ./...
+      - run: nsgo check -target android ./...
       - run: nsgo test . ./internal/...
 
   macos:
@@ -39,6 +39,7 @@ jobs:
         with:
           version: go.mod
           fetch: macos_universal
+      - run: nsgo check -target ios ./...
       - run: nsgo test -target macos .
       - name: Build and start it
         run: |

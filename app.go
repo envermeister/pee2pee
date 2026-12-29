@@ -152,6 +152,7 @@ func newApp(cx *core.Scope, b backend) *app {
 	})
 	a.installMenu()
 	a.keepRunning(cx)
+	a.demo()
 	cx.OnBackPress(a.goBack)
 	if a.phone() {
 		go discardOld(cx.CacheDir())
