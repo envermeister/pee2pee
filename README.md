@@ -79,6 +79,7 @@ are in `SHA256SUMS.txt` on the release page.
   a physical phone yet. On an iPhone, keep the app on screen for long transfers:
   iOS grants only a little background time.
 - One transfer at a time, as croc keeps its proxy in a process-wide setting.
+- In soak testing, a few transfers through croc's public relays stalled near the end. **Try again** starts a fresh transfer and succeeds; see the release notes.
 
 ## Build
 
